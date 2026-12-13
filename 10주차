@@ -1,0 +1,315 @@
+// 별 클래스
+class Star {
+ 
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+  }
+
+  display() {
+    point(this.x, this.y);
+  }
+}
+
+// 화면 설정
+let canvasW = 400;
+let canvasH = 400;
+
+// 별 객체
+let stars = [
+  new Star(100, 60),
+  new Star(200, 60)
+];
+
+// 원 설정
+let circleX = 200;
+let circleY = 60;
+let circleVX = 0;
+let circleSize = 50;
+let friction = 0.88;
+
+// 삼각형 설정
+let triangleAngle = 0;
+
+// 총알 설정
+let bulletStartX = 200;
+let bulletStartY = 200;
+let bulletX = bulletStartX;
+let bulletY = bulletStartY;
+let bulletSpeed = 15;
+let isShooting = false;
+
+// 이미지 및 배경
+let img;
+let bgColor;
+
+// 게임 상태
+let isClear = false;
+let isGameOver = false;
+
+// 점수 및 단계
+let score = 0;
+let stage = 1;
+let maxStage = 3;
+
+// 스테이지 설정
+const stageSettings = {
+  1: { targetScore: 3, moveRange: 120, moveSpeed: 0.04, movePower: 0.1 },
+  2: { targetScore: 6, moveRange: 160, moveSpeed: 0.05, movePower: 0.12 },
+  3: { targetScore: 10, moveRange: 200, moveSpeed: 0.06, movePower: 0.14 }
+};
+
+let currentConfig = stageSettings[1];
+
+
+async function setup() {
+  createCanvas(canvasW, canvasH);
+  rectMode(CENTER);
+
+  bgColor = color(100, 100, 120);
+
+  try {
+    img = await loadImage("gun.png");
+  } catch (error) {
+    console.log("이미지 로딩 실패");
+  }
+}
+
+
+function draw() {
+  background(bgColor);
+
+  drawStars();
+  drawArc();
+  drawSea();
+  drawBullet();
+  drawRectangle();
+  drawTriangle();
+  drawCircle();
+  drawImage();
+  drawScore();
+  drawGameState();
+}
+
+
+// 별 그리기
+function drawStars() {
+  strokeWeight(10);
+
+  for (let i = 0; i < stars.length; i++) {
+    stroke(i === 0 ? color(255, 200, 0) : 255);
+    stars[i].display();
+  }
+}
+
+
+// 반원 그리기
+function drawArc() {
+  noStroke();
+  fill(255, 255, 150);
+  arc(200, 150, 150, 150, PI, TWO_PI);
+}
+
+
+// 바다 그리기
+function drawSea() {
+  strokeWeight(7);
+
+  stroke(100, 150, 250);
+  line(0, 320, canvasW, 320);
+
+  stroke(20, 50, 150);
+  line(0, 360, canvasW, 360);
+}
+
+// 삼각형
+function drawTriangle() {
+  triangleAngle += 0.05;
+
+  let c = cos(triangleAngle);
+  let s = sin(triangleAngle);
+
+  let x1 = 200 - 30 * c - 30 * s;
+  let y1 = 170 - 30 * s + 30 * c;
+
+  let x2 = 200 + 30 * c - 30 * s;
+  let y2 = 170 + 30 * s + 30 * c;
+
+  let x3 = 200 + 30 * s;
+  let y3 = 170 - 30 * c;
+
+  fill(220, 50, 50);
+  noStroke();
+
+  triangle(x1, y1, x2, y2, x3, y3);
+}
+
+// 총알 및 충돌
+function drawBullet() {
+  circleY = 60 + sin(frameCount * 0.1) * 20;
+
+  if (isShooting) {
+    stroke(0);
+    strokeWeight(4);
+
+    line(bulletX, bulletY, bulletX, bulletY - 15);
+    bulletY -= bulletSpeed;
+
+    if (bulletY < 0) {
+      isShooting = false;
+      isGameOver = true;
+    }
+
+    if (dist(bulletX, bulletY, circleX, circleY) < circleSize / 2) {
+      score++;
+      isShooting = false;
+
+      if (score >= currentConfig.targetScore) {
+        isClear = true;
+      }
+    }
+  }
+}
+
+
+// 사각형
+function drawRectangle() {
+  noStroke();
+
+  if (mouseIsPressed && !isShooting) {
+    fill(255, 100, 100);
+  } else if (
+    mouseX >= 180 && mouseX <= 220 &&
+    mouseY >= 180 && mouseY <= 300
+  ) {
+    fill(255, 150, 50);
+  } else {
+    fill(200);
+  }
+
+  rect(200, 240, 40, 120);
+}
+
+
+
+
+
+// 원
+function drawCircle() {
+  let targetX = canvasW / 2 +
+    sin(frameCount * currentConfig.moveSpeed) * currentConfig.moveRange;
+
+  circleVX += (targetX - circleX) * currentConfig.movePower;
+  circleVX *= friction;
+  circleX += circleVX;
+
+  noStroke();
+  fill(255, 240, 180);
+  ellipse(circleX, circleY, circleSize, circleSize);
+}
+
+
+// 이미지
+function drawImage() {
+  if (img) {
+    image(img, 340, 10, 40, 40);
+  }
+}
+
+
+// 점수
+function drawScore() {
+  fill(255);
+  textSize(18);
+  textAlign(LEFT);
+
+  text("Stage: " + stage + " / " + maxStage, 10, 25);
+  text("Score: " + score + " / " + currentConfig.targetScore, 10, 48);
+}
+
+
+// 게임 상태
+function drawGameState() {
+  textAlign(CENTER, CENTER);
+
+  if (isClear || isGameOver) {
+    fill(isClear ? color(0, 255, 0) : color(255, 0, 0));
+    textSize(35);
+
+    text(
+      isClear
+        ? (stage === maxStage ? "FINAL CLEAR!" : "STAGE CLEAR!")
+        : "GAME OVER",
+      canvasW / 2, canvasH / 2
+    );
+
+    fill(255);
+    textSize(15);
+
+    text(
+      isClear
+        ? (stage === maxStage
+          ? "You Completed All Stages!"
+          : "Click to Next Stage")
+        : "Press 'R' to Restart",
+      canvasW / 2, canvasH / 2 + 40
+    );
+
+  } else {
+    fill(255);
+    textSize(30);
+    text("NIGHT", 200, 390);
+  }
+}
+
+
+// 게임 초기화
+function resetGame() {
+  isClear = false;
+  isGameOver = false;
+  isShooting = false;
+
+  score = 0;
+
+  bulletX = bulletStartX;
+  bulletY = bulletStartY;
+
+  circleX = 200;
+  circleVX = 0;
+
+  triangleAngle = 0;
+}
+
+
+// 다음 단계
+function nextStage() {
+  if (stage < maxStage) {
+    stage++;
+    currentConfig = stageSettings[stage];
+    resetGame();
+  }
+}
+
+
+// 마우스 클릭
+function mousePressed() {
+  if (isClear && stage < maxStage) {
+    nextStage();
+  } else if (!isClear && !isGameOver && !isShooting) {
+    bulletX = bulletStartX;
+    bulletY = bulletStartY;
+    isShooting = true;
+  }
+}
+
+
+// 게임 재시작
+function keyPressed() {
+  if (key === 'r' || key === 'R') {
+    stage = 1;
+    currentConfig = stageSettings[1];
+
+    bgColor = color(100, 100, 120);
+    resetGame();
+  }
+}
