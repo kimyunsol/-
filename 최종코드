@@ -1,0 +1,634 @@
+// ========================================
+// 1. 별 클래스
+// ========================================
+
+class Star {
+  constructor() {
+    this.x = random(10, 390);
+    this.y = random(10, 300);
+  }
+
+  // 메소드 유형 1: 매개변수 X, 반환값 X
+  display() {
+    point(this.x, this.y);
+  }
+}
+
+
+// ========================================
+// 2. 사각형 클래스
+// ========================================
+
+class Rectangle {
+  constructor(x, y, w, h) {
+    this.x = x;
+    this.y = y;
+    this.w = w;
+    this.h = h;
+    this.pressed = false;
+  }
+
+  // 메소드 유형 2: 매개변수 O, 반환값 X
+  setPressed(value) {
+    this.pressed = value;
+  }
+
+  display() {
+    noStroke();
+
+    if (this.pressed) {
+      fill(255, 100, 100);
+    } else if (
+      mouseX >= 180 && mouseX <= 220 &&
+      mouseY >= 180 && mouseY <= 300
+    ) {
+      fill(255, 150, 50);
+    } else {
+      fill(200);
+    }
+
+    rect(this.x, this.y, this.w, this.h);
+  }
+}
+
+
+// ========================================
+// 3. 움직이는 폭탄 클래스
+// ========================================
+
+class Target {
+  constructor(x, y, size) {
+    this.x = x;
+    this.y = y;
+    this.size = size;
+    this.vx = 0;
+    this.friction = 0.88;
+  }
+
+  move() {
+    this.y = 60 + sin(frameCount * 0.1) * 20;
+
+    let targetX = 200 +
+      sin(frameCount * currentConfig.moveSpeed) *
+      currentConfig.moveRange;
+
+    this.vx +=
+      (targetX - this.x) * currentConfig.movePower;
+
+    this.vx *= this.friction;
+    this.x += this.vx;
+  }
+
+  display() {
+    // 폭탄 주변 원
+    noFill();
+    stroke(255, 240, 180, 120);
+    strokeWeight(2);
+    ellipse(this.x, this.y, this.size, this.size);
+
+    // 폭탄 이미지
+    image(bombImg, this.x, this.y, 60, 60);
+  }
+
+  reset() {
+    this.x = 200;
+    this.y = 60;
+    this.vx = 0;
+  }
+}
+
+
+// ========================================
+// 4. 화면 및 객체 설정
+// ========================================
+
+let canvasW = 400;
+let canvasH = 400;
+
+let stars = [];
+let rectangle;
+let target;
+
+let gunImg;
+let bombImg;
+
+let burstSound;
+let clapsSound;
+
+let bgColor;
+
+
+// ========================================
+// 5. 총알 설정
+// ========================================
+
+let bulletX = 200;
+let bulletY = 200;
+
+let bulletVX = 0;
+let bulletVY = 0;
+
+const shooterX = 200;
+const shooterY = 200;
+const bulletSpeed = 12;
+
+let isShooting = false;
+
+
+// ========================================
+// 6. 게임 상태
+// ========================================
+
+let isClear = false;
+let isGameOver = false;
+
+let score = 0;
+let stage = 1;
+let maxStage = 3;
+
+let triangleAngle = 0;
+
+let gameTitle = "NIGHT SHOOTING";
+
+
+// ========================================
+// 7. 스테이지 설정
+// 객체 리터럴 사용
+// ========================================
+
+const stageSettings = {
+  1: {
+    name: "EASY",
+    targetScore: 3,
+    moveRange: 60,
+    moveSpeed: 0.02,
+    movePower: 0.07
+  },
+
+  2: {
+    name: "NORMAL",
+    targetScore: 6,
+    moveRange: 80,
+    moveSpeed: 0.025,
+    movePower: 0.08
+  },
+
+  3: {
+    name: "HARD",
+    targetScore: 10,
+    moveRange: 100,
+    moveSpeed: 0.03,
+    movePower: 0.09
+  }
+};
+
+let currentConfig = stageSettings[1];
+
+
+// ========================================
+// 8. 초기 설정
+// p5.js 2.x 비동기 로딩
+// ========================================
+
+async function setup() {
+  createCanvas(canvasW, canvasH);
+
+  rectMode(CENTER);
+  imageMode(CENTER);
+
+  bgColor = color(100, 100, 120);
+
+  background(bgColor);
+  fill(255);
+  textAlign(CENTER);
+  text("LOADING...", 200, 200);
+
+  // 이미지와 사운드 불러오기
+  [
+    gunImg,
+    bombImg,
+    burstSound,
+    clapsSound
+  ] = await Promise.all([
+    loadImage("사운드_이미지/gun.png"),
+    loadImage("사운드_이미지/bomb.png"),
+    loadSound("사운드_이미지/burst.mp3"),
+    loadSound("사운드_이미지/claps.mp3")
+  ]);
+
+  // 객체 배열 생성
+  for (let i = 0; i < 10; i++) {
+    stars.push(new Star());
+  }
+
+  rectangle = new Rectangle(200, 240, 40, 120);
+  target = new Target(200, 60, 50);
+}
+
+
+// ========================================
+// 9. 화면 그리기
+// ========================================
+
+function draw() {
+  background(bgColor);
+
+  drawStars();
+  drawArc();
+  drawSea();
+
+  target.move();
+  target.display();
+
+  rectangle.setPressed(mouseIsPressed && !isShooting);
+  rectangle.display();
+
+  drawAim();
+  drawBullet();
+  drawScore();
+
+  drawTriangle();
+  drawGameState();
+}
+
+
+// ========================================
+// 10. 별 그리기
+// for문 및 객체 배열
+// ========================================
+
+function drawStars() {
+  strokeWeight(10);
+
+  for (let i = 0; i < stars.length; i++) {
+    if (i === 0) {
+      stroke(255, 200, 0);
+    } else {
+      stroke(255);
+    }
+
+    stars[i].display();
+  }
+}
+
+
+// ========================================
+// 11. 원호 그리기
+// ========================================
+
+function drawArc() {
+  noStroke();
+  fill(255, 255, 150);
+
+  arc(200, 150, 150, 150, PI, TWO_PI);
+}
+
+
+// ========================================
+// 12. 바다 그리기
+// 선 사용
+// ========================================
+
+function drawSea() {
+  strokeWeight(7);
+
+  stroke(100, 150, 250);
+  line(0, 320, canvasW, 320);
+
+  stroke(20, 50, 150);
+  line(0, 360, canvasW, 360);
+}
+
+
+// ========================================
+// 13. 사용자 정의 도형
+// ========================================
+
+function drawTriangle() {
+  triangleAngle += 0.05;
+
+  let c = cos(triangleAngle);
+  let s = sin(triangleAngle);
+
+  let x = 200;
+  let y = 170;
+  let size = 30;
+
+  fill(220, 50, 50);
+  noStroke();
+
+  beginShape();
+
+  vertex(
+    x - size * (c + s),
+    y + size * (c - s)
+  );
+
+  vertex(
+    x + size * (c - s),
+    y + size * (s + c)
+  );
+
+  vertex(
+    x + size * s,
+    y - size * c
+  );
+
+  endShape(CLOSE);
+}
+
+
+// ========================================
+// 14. 조준선 및 조준 이미지
+// ========================================
+
+function drawAim() {
+  if (isShooting || isClear || isGameOver) {
+    return;
+  }
+
+  stroke(255, 255, 255, 180);
+  strokeWeight(2);
+
+  line(shooterX, shooterY, mouseX, mouseY);
+
+  // 조준 이미지
+  image(gunImg, mouseX, mouseY, 50, 50);
+}
+
+
+// ========================================
+// 15. 총알 및 충돌 판정
+// ========================================
+
+function drawBullet() {
+  if (!isShooting) {
+    return;
+  }
+
+  bulletX += bulletVX;
+  bulletY += bulletVY;
+
+  stroke(255, 230, 100);
+  strokeWeight(5);
+
+  line(
+    bulletX,
+    bulletY,
+    bulletX - bulletVX * 0.8,
+    bulletY - bulletVY * 0.8
+  );
+
+  // 폭탄 명중 판정
+  if (
+    getDistance(
+      bulletX, bulletY,
+      target.x, target.y
+    ) < target.size / 2 + 25
+  ) {
+    score++;
+    isShooting = false;
+
+    // 명중 효과음
+    burstSound.play();
+
+    if (score >= currentConfig.targetScore) {
+      isClear = true;
+
+      // 스테이지 클리어 효과음
+      clapsSound.play();
+    }
+
+    return;
+  }
+
+  // 화면 밖으로 나가면 게임 오버
+  if (
+    bulletX < 0 || bulletX > canvasW ||
+    bulletY < 0 || bulletY > canvasH
+  ) {
+    isShooting = false;
+    isGameOver = true;
+  }
+}
+
+
+// ========================================
+// 16. 점수 표시
+// ========================================
+
+function drawScore() {
+  fill(255);
+  textSize(18);
+  textAlign(LEFT);
+
+  drawLabel(
+    "Stage: " + stage + " / " + maxStage,
+    10, 25
+  );
+
+  drawLabel(
+    "Score: " + score + " / " +
+    currentConfig.targetScore,
+    10, 48
+  );
+
+  drawLabel(
+    "Level: " + currentConfig.name,
+    10, 71
+  );
+}
+
+
+// ========================================
+// 17. 사용자정의함수 유형 2
+// 매개변수 O, 반환값 X
+// ========================================
+
+function drawLabel(msg, x, y) {
+  text(msg, x, y);
+}
+
+
+// ========================================
+// 18. 게임 상태 표시
+// switch문 사용
+// ========================================
+
+function drawGameState() {
+  let gameState = "PLAY";
+
+  if (isClear) {
+    gameState = "CLEAR";
+  } else if (isGameOver) {
+    gameState = "OVER";
+  }
+
+  switch (gameState) {
+    case "PLAY":
+      fill(255);
+      textSize(30);
+      textAlign(CENTER, CENTER);
+      text(gameTitle, 200, 390);
+      break;
+
+    case "CLEAR":
+      drawResult("CLEAR");
+      break;
+
+    case "OVER":
+      drawResult("OVER");
+      break;
+  }
+}
+
+
+// ========================================
+// 19. 결과 화면
+// ========================================
+
+function drawResult(type) {
+  noStroke();
+  fill(0, 0, 0, 150);
+
+  rect(200, 200, canvasW, canvasH);
+
+  textAlign(CENTER, CENTER);
+
+  if (type === "CLEAR") {
+    fill(0, 255, 0);
+    textSize(35);
+
+    if (stage === maxStage) {
+      text("FINAL CLEAR!", 200, 200);
+
+      fill(255);
+      textSize(15);
+      text("You Completed All Stages!", 200, 240);
+
+    } else {
+      text("STAGE CLEAR!", 200, 200);
+
+      fill(255);
+      textSize(15);
+      text("Click to Next Stage", 200, 240);
+    }
+
+  } else if (type === "OVER") {
+    fill(255, 0, 0);
+    textSize(35);
+    text("GAME OVER", 200, 200);
+
+    fill(255);
+    textSize(15);
+    text("Press R to Restart", 200, 240);
+  }
+}
+
+
+// ========================================
+// 20. 사용자정의함수 유형 4
+// 매개변수 O, 반환값 O
+// ========================================
+
+function getDistance(x1, y1, x2, y2) {
+  return dist(x1, y1, x2, y2);
+}
+
+
+// ========================================
+// 21. 게임 초기화
+// ========================================
+
+function resetGame() {
+  isClear = false;
+  isGameOver = false;
+  isShooting = false;
+
+  score = 0;
+
+  bulletX = shooterX;
+  bulletY = shooterY;
+
+  bulletVX = 0;
+  bulletVY = 0;
+
+  target.reset();
+  triangleAngle = 0;
+}
+
+
+// ========================================
+// 22. 다음 스테이지
+// ========================================
+
+function nextStage() {
+  if (stage >= maxStage) {
+    return;
+  }
+
+  stage++;
+
+  currentConfig = stageSettings[stage];
+
+  resetGame();
+}
+
+
+// ========================================
+// 23. 마우스 클릭 이벤트
+// ========================================
+
+function mousePressed() {
+  // 다음 스테이지 이동
+  if (isClear && stage < maxStage) {
+    nextStage();
+    return;
+  }
+
+  if (isClear || isGameOver || isShooting) {
+    return;
+  }
+
+  // 사운드 활성화
+  userStartAudio();
+
+  let dx = mouseX - shooterX;
+  let dy = mouseY - shooterY;
+
+  let distance = sqrt(dx * dx + dy * dy);
+
+  if (distance < 1) {
+    return;
+  }
+
+  bulletX = shooterX;
+  bulletY = shooterY;
+
+  bulletVX = dx / distance * bulletSpeed;
+  bulletVY = dy / distance * bulletSpeed;
+
+  isShooting = true;
+}
+
+
+// ========================================
+// 24. 키보드 입력 이벤트
+// switch문 사용
+// ========================================
+
+function keyPressed() {
+  switch (key) {
+    case "r":
+    case "R":
+      stage = 1;
+      currentConfig = stageSettings[1];
+
+      resetGame();
+      break;
+
+    case " ":
+      resetGame();
+      break;
+  }
+}
